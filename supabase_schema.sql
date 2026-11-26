@@ -1,7 +1,5 @@
--- daytrade-bot 用 Supabase テーブル定義
+-- daytrade 用 Supabase テーブル定義
 -- Supabase の SQL Editor に貼り付けて実行してください（stock-appと同じSupabaseプロジェクトでOK）
--- 2026-09-12: エントリー方式を指値→成行に変更（migrations/2026-09-12_entry_method_market_order.sql）。
--- 既存環境はこのファイルではなくmigrations/以下を実行すること（このファイルは新規構築用）。
 
 -- 設定画面(pages/1_設定.py)で編集する購入条件・リスク上限(1行のみ運用)
 create table if not exists daytrade_settings (
@@ -14,17 +12,17 @@ create table if not exists daytrade_settings (
     max_gap_up_pct numeric(5,2),                     -- ギャップアップの許容上限(前日終値比・%)。超えたら成行で買わず見送り
     take_profit_pct numeric(5,2),                    -- 利確ライン(約定価格+%)
     stop_loss_pct numeric(5,2),                       -- 損切りライン(約定価格-%)
-    -- 以下8列は2026-09-27時点で未使用（設定画面から撤去済み。列はDB互換性のため残置、
-    -- 削除の必要が生じたら別途migration）。
+    -- 以下8列は設定画面には存在せず、アプリのコードからも読まれていない未使用列
+    -- （列はDB互換性のため残置）。
     -- session/force_close_minutes_before_close: 前引け強制決済はタスクスケジューラの
-    -- 固定起動時刻(force_close_all.py、毎営業日11:10頃)で管理しており、この値は一度も
-    -- 読まれていなかった。
-    -- daily_max_loss_jpy/weekly_max_loss_jpy/max_orders_per_day: 「キルスイッチ」として
-    -- 設定画面に存在したが、実際に当日の損益や発注回数を集計して判定する処理がどこにも
-    -- 実装されておらず、値を保存するだけの死んだ設定だった。
+    -- 固定起動時刻（force_close_all.py、毎営業日11:10頃）で管理しており、この値は
+    -- 使われていない。
+    -- daily_max_loss_jpy/weekly_max_loss_jpy/max_orders_per_day: 「キルスイッチ」
+    -- （1日/週の損失上限での自動停止）に相当する列だが、当日の損益や発注回数を集計して
+    -- 判定する処理は実装されていない。損失は「購入件数を絞る」「損切り%を設定する」ことで
+    -- 自然に頭打ちになる設計に依存している
     -- exclude_earnings_day/exclude_margin_ineligible/exclude_not_daytrade_margin_eligible:
-    -- 発注失敗時のフォールバック（複数候補を順に試す既存の仕組み）で実害はほぼ吸収できると
-    -- 判断し、実装を見送った経緯がある。
+    -- 決算発表日・信用取引対象外銘柄の自動除外に相当する列だが、実装されていない。
     session text not null default '前場',
     force_close_minutes_before_close int,
     daily_max_loss_jpy int,
@@ -39,7 +37,7 @@ create table if not exists daytrade_settings (
 
 insert into daytrade_settings (id) values (1) on conflict (id) do nothing;
 
--- 売買履歴・シミュレーションログ（Stage A=run_daily.pyのlog_onlyシミュレーションも含む）
+-- 売買履歴・シミュレーションログ（run_daily.pyのlog_onlyシミュレーションも含む）
 create table if not exists daytrade_trades (
     id bigserial primary key,
     trade_date date not null,
@@ -51,7 +49,7 @@ create table if not exists daytrade_trades (
     order_type text,                  -- 新規 / 利確 / 損切り / 強制決済
     pnl_jpy numeric(12,2),             -- 決済時の損益(未決済はnull)
     status text not null default 'open',  -- would_buy / skipped_* / open / closed 等
-    mode text not null default 'log_only',  -- log_only(Stage A) / paper(Stage B) / live(Stage C)
+    mode text not null default 'log_only',  -- log_only / paper / live
     note text,                         -- 判断理由の自由記述
     created_at timestamptz not null default now()
 );

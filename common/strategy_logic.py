@@ -1,9 +1,7 @@
-"""売買判断の純粋ロジック（Basel trade/strategy.md・guardrails.md の定義をコード化したもの）。
+"""売買判断の純粋ロジック。
 
 kabuステーションAPIやSupabaseに依存しない、テストしやすい関数だけを集める。
-実際の発注・API呼び出しは scripts/run_daily.py・common/kabu_client.py の役目。
-
-数値の意味は Basel リポジトリの trade/guardrails.md を正本とする。
+実際の発注・API呼び出しは scripts/run_live_once.py・common/kabu_client.py の役目。
 """
 from __future__ import annotations
 
@@ -40,8 +38,8 @@ def compute_exit_prices(entry_price: float, take_profit_pct: float, stop_loss_pc
     """利確・損切りの指値/逆指値価格を計算する（円未満四捨五入）。
 
     【注意】呼値（最小価格変動単位）は価格帯によって1円より大きい場合があり、
-    ここでの単純な四捨五入では呼値に乗らず発注が弾かれる可能性がある
-    （trade/strategy.md 参照）。実発注前に呼値表への対応を検討すること。
+    ここでの単純な四捨五入では呼値に乗らず発注が弾かれる可能性がある。
+    実発注前に呼値表への対応を検討すること。
     """
     take_profit_price = round(entry_price * (1 + take_profit_pct / 100))
     stop_loss_price = round(entry_price * (1 - stop_loss_pct / 100))

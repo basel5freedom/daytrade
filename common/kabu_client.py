@@ -1,34 +1,22 @@
 """kabuステーションAPIのクライアント。
 
-## 検証状況（2026-09-13）
+## 注意事項
 
-- `get_token()` / `get_board()` / `get_positions()` は**本番環境（paper=False）で実機動作確認済み**。
-  フィールド名（`CurrentPrice`, `PreviousClose`, `OpeningPrice`, `Symbol` 等）は実レスポンスと一致した
-  （`scripts/test_kabu_connection.py --production` の結果。`trade/kabu-api-notes.md`参照）。
-- **`send_margin_order()`は検証用環境でパラメータの妥当性まで確認済み**（`DelivType`は信用新規なら0が
-  正しい。修正済み）。`Result: 0`（受理成功）を確認した。**ただし検証用環境は成功してもOrderId=nullで、
-  `/orders`・`/positions`にも反映されない**——検証用環境で確認できるのは「注文形式が正しいか」までで、
-  実際の約定・建玉作成はシミュレートしない仕様と判断（2026-09-13）。**これ以上の検証（実際に約定するか、
-  利確/損切りの指値が機能するか）は本番環境でごく小さく試すしかなく、そこから先はmode=liveとして
-  社長の判断・指示のもとで行う。**
-- **重要な発見**: 検証用（paper=True・ポート18081）の `get_board()` は**全項目nullを返す**
-  （市場データが検証環境にミラーされていない）。本番環境での実発注を試す際は、
-  **価格データは本番の`get_board()`（読み取り専用・無害）から取得する**設計にする
-  （`trade/kabu-api-notes.md`の「検証用APIパスワード」参照）。
+- 検証用環境（paper=True・ポート18081）は、注文の送信自体は成功してもOrderIdがnullのままで
+  `/orders`・`/positions`にも反映されない。検証用環境で確認できるのは「注文形式が正しいか」まで
+  であり、実際の約定・建玉作成はシミュレートされない
+- 検証用環境の`get_board()`は全項目nullを返す（市場データが検証環境にミラーされていないため）。
+  価格データが必要な処理は、本番（paper=False）のクライアントの`get_board()`
+  （読み取り専用・発注を伴わない）を使うこと
+- 同一銘柄への注文は5件が上限（利用規定第3条18項）、発注APIは5件/秒の流量制限がある
 
-参考: 同一銘柄への注文は5件が上限（利用規定第3条18項）、発注APIは5件/秒の流量制限
-（trade/kabu-api-notes.md）。
+## 信用新規発注時のexchange指定について
 
-## 2026-09-14〜15: 信用新規APIがCode:100368で抑止された件 → 原因判明・解消
-
-本番環境で`send_margin_order()`に`exchange=1`（東証）を指定すると、`Code:100368
-「現在、株式信用新規の注文は抑止されております」`で拒否されることが2日連続で確認された
-（同一内容の手動発注は成功していた）。原因は**仕様変更によりAPI経由の信用新規発注では
-市場コード「1（東証）」の直接指定ができなくなっている**ことで、`exchange=9`（SOR）または
-`27`（東証+）を指定すれば通る。`get_board()`（板情報の読み取り）は`exchange=1`のままで
-問題ない（読み取り専用で本番実機確認済み）。影響を受けたのは発注(`sendorder`)のみ。
-`scripts/run_live_once.py`・`scripts/test_kabu_order.py`は`exchange=9`に修正済み
-（2026-09-15）。次回の本番トライアルで再検証すること。
+`send_margin_order()`に`exchange=1`（東証）を指定すると、`Code:100368「現在、株式信用新規の
+注文は抑止されております」`で拒否される。API経由の信用新規発注では市場コード「1（東証）」の
+直接指定ができない仕様のため、`exchange=9`（SOR）または`27`（東証+）を指定する必要がある。
+`get_board()`（板情報の読み取り）は`exchange=1`のままで問題ない。影響を受けるのは
+発注（`sendorder`）のみ。
 """
 from __future__ import annotations
 
@@ -81,7 +69,7 @@ class KabuClient:
     def get_board(self, symbol: str, exchange: int = 1) -> dict:
         """GET /board/{symbol}@{exchange} で現在値・始値・前日終値などを取得する。
 
-        exchange: 1=東証。レスポンスの主なフィールド（本番環境で実機確認済み・2026-09-13）:
+        exchange: 1=東証。レスポンスの主なフィールド:
           CurrentPrice, PreviousClose, OpeningPrice, HighPrice, LowPrice, TradingVolume,
           Symbol, SymbolName, SecurityType, Exchange, ExchangeName, VWAP, Buy1〜10/Sell1〜10（各Price/Qty）
 
@@ -130,13 +118,12 @@ class KabuClient:
         cash_margin: int,          # 2=信用新規 3=信用返済
         front_order_type: int,     # 10=成行 20=指値 等（要検証・APIドキュメント参照）
         expire_day: int = 0,       # 0=当日
-        deliv_type: int = 0,       # 受渡方法。信用新規は0（現物売りのときのみ1/2等を使う）2026-09-13実機確認で判明
+        deliv_type: int = 0,       # 受渡方法。信用新規は0（現物売りのときのみ1/2等を使う）
     ) -> dict:
         """POST /sendorder で信用取引の注文を出す。
 
-        ⚠️ **絶対にmode=liveのときだけ、社長の指示のもとで呼び出すこと。**
-        Claude/エージェントはこの関数を直接実行しない（CLAUDE.md絶対ルール）。
-        フィールド名は要検証（未確認のまま本番で使わないこと）。
+        ⚠️ 本番（mode=live）で実際に資金を使って発注する関数です。内容を十分理解し、
+        小さい金額で動作確認してから有効化してください。
         """
         body = {
             "Symbol": symbol,
@@ -180,13 +167,13 @@ class KabuClient:
         """POST /sendorder で信用取引の逆指値（ストップ）注文を出す。FrontOrderType=30固定、
         発動後は成行で執行（AfterHitOrderType=1固定）。
 
-        ⚠️ **絶対にmode=liveのときだけ、社長の指示のもとで呼び出すこと。**
-        Claude/エージェントはこの関数を直接実行しない（CLAUDE.md絶対ルール）。
+        ⚠️ 本番（mode=live）で実際に資金を使って発注する関数です。内容を十分理解し、
+        小さい金額で動作確認してから有効化してください。
 
-        フィールドの根拠（2026-09-16、公式リポジトリのサンプルコードで確認済み）:
+        フィールドの根拠: kabuステーションAPI公式リポジトリのサンプルコード
         `sample/Python/kabusapi_sendorder_margin_pay_ClosePositions.py`
         （https://github.com/kabucom/kabusapi ）に基づき、`DelivType=2`・`ClosePositions`
-        （`HoldID`＋`Qty`）の構成を確認した。`ReverseLimitOrder`の`TriggerSec`/`UnderOver`/
+        （`HoldID`＋`Qty`）の構成にしている。`ReverseLimitOrder`の`TriggerSec`/`UnderOver`/
         `AfterHitOrderType`の値もこの公式サンプルと一致する。
           TriggerSec=1: 対象銘柄自体の価格を条件にする（2=日経225, 3=TOPIXは未対応・未使用）
           UnderOver: 1=トリガー価格以下で発動（損切り） / 2=以上で発動
@@ -194,22 +181,20 @@ class KabuClient:
           DelivType=2: 信用返済では新規（0）と異なり「お預り金を指定」の2を使う
           hold_id / ClosePositions: 信用返済では返済対象の建玉をHoldID（`get_positions()`の
           `ExecutionID`）で明示指定する（自動選択の`ClosePositionOrder`とは併用不可・排他）。
-          未指定のまま送ると`Code:1009001「建玉が選択されていません。」`で拒否される
-          （2026-09-16、本番で実際に発生・原因判明・修正済み）。
+          未指定のまま送ると`Code:1009001「建玉が選択されていません。」`で拒否される。
 
         なお、**kabuステーションAPIは同一建玉に対して複数の返済注文を同時に出すことができない**
         （kabu.com公式リポジトリのコントリビューター回答、GitHub Issue #1362「同一の建玉に対し、
-        複数の返済注文を出すことはできません。」）。これがGUIの「時間指定W指値」に相当するOCO注文
-        （利確と損切りをセットで出す注文）がAPIで公式サポートされない根本原因である
-        （Issue #1119、社内検討中・進捗未定）。このメソッドで損切りの逆指値を出している間は、
-        同じ建玉に対して他の決済注文（利確の指値など）を追加で出すことはできない
-        （`Code:1009001`で拒否される）。利確も自動化する場合は、先に`cancel_order()`で
-        この逆指値をキャンセルしてから`send_margin_close_order()`を呼ぶ必要がある
+        複数の返済注文を出すことはできません。」）。これが、GUIの「時間指定W指値」に相当するOCO注文
+        （利確と損切りをセットで出す注文）がAPIで公式サポートされない理由である。このメソッドで
+        損切りの逆指値を出している間は、同じ建玉に対して他の決済注文（利確の指値など）を追加で
+        出すことはできない（`Code:1009001`で拒否される）。利確も自動化する場合は、先に
+        `cancel_order()`でこの逆指値をキャンセルしてから`send_margin_close_order()`を呼ぶ必要がある
         （`scripts/watch_take_profit.py`参照）。
 
-        **2026-09-28判明・対応**: 1回の成行注文が複数の建玉（`ExecutionID`が別々）に分かれて
-        約定することがある（200株の注文が100株×2の建玉になった実例）。`hold_id`は単一建玉
-        のときだけ使い、複数建玉にまたがる場合は`close_positions`に
+        1回の成行注文が複数の建玉（`ExecutionID`が別々）に分かれて約定することがある
+        （例: 200株の注文が100株×2の建玉になる）。`hold_id`は単一建玉のときだけ使い、
+        複数建玉にまたがる場合は`close_positions`に
         `[{"HoldID": id1, "Qty": qty1}, {"HoldID": id2, "Qty": qty2}, ...]`を渡すこと
         （`ClosePositions`は元々配列で複数建玉を1回の注文にまとめられる仕様）。
         """
@@ -265,8 +250,8 @@ class KabuClient:
         """POST /sendorder で信用取引の通常の返済注文（指値の利確など）を出す。逆指値の予約注文
         ではなく、即時に有効になる指値・成行注文に使う。
 
-        ⚠️ **絶対にmode=liveのときだけ、社長の指示のもとで呼び出すこと。**
-        Claude/エージェントはこの関数を直接実行しない（CLAUDE.md絶対ルール）。
+        ⚠️ 本番（mode=live）で実際に資金を使って発注する関数です。内容を十分理解し、
+        小さい金額で動作確認してから有効化してください。
 
         フィールドの根拠: `send_margin_stop_order()`と同じ公式サンプル
         （`sample/Python/kabusapi_sendorder_margin_pay_ClosePositions.py`）に基づく
@@ -312,8 +297,8 @@ class KabuClient:
     def cancel_order(self, *, order_id: str) -> dict:
         """PUT /cancelorder で指定した注文をキャンセルする。
 
-        ⚠️ **絶対にmode=liveのときだけ、社長の指示のもとで呼び出すこと。**
-        Claude/エージェントはこの関数を直接実行しない（CLAUDE.md絶対ルール）。
+        ⚠️ 本番（mode=live）で実際の注文をキャンセルする関数です。内容を十分理解してから
+        使用してください。
 
         フィールドの根拠: kabuステーションAPI公式リポジトリのサンプル
         （`sample/Python/kabusapi_cancelorder.py`）に基づく。POSTではなくPUTを使う点に注意。

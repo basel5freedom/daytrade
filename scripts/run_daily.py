@@ -1,18 +1,13 @@
 #!/usr/bin/env python3
-"""毎朝実行する想定のメインスクリプト（Stage A: log_onlyモード専用・yfinanceで価格を確認）。
+"""log_onlyモード専用のシミュレーションスクリプト（kabuステーションAPIを一切使わない）。
 
-## 段階導入（trade/strategy.md参照）
+kabuステーションAPIを使わず、stock-appのおすすめとyfinanceの価格データだけで
+「もし条件通りに動いたら何を買う/見送るか」をシミュレーションし、`daytrade_trades`に
+ログを残す。**実際の注文は絶対に出さない。** kabuステーションを起動していなくても、
+kabu側のAPIキーが無くても動く（yfinanceは無料・登録不要）。
 
-- **Stage A（このスクリプト・実装済み）**: kabuステーションAPIを一切使わず、stock-appのおすすめと
-  yfinanceの価格データだけで「もし条件通りに動いたら何を買う/見送るか」をシミュレーションし、
-  `daytrade_trades` にログを残す。**実際の注文は絶対に出さない。** 実行するだけならkabuステーションを
-  起動していなくても、APIキーが無くても動く（yfinanceは無料・登録不要）。
-- **Stage B（未実装）**: `common/kabu_client.py`（未検証ドラフト）を使い、kabuステーションの検証用API
-  パスワードで実際の注文コードパスを確認する。mode=paperで動かす。
-- **Stage C（未実装）**: 本番APIパスワードで実発注。mode=live、切替は社長のみ。
-
-このスクリプトはmode設定に関わらず、常にStage A（発注しない）としてのみ動作する。
-mode=paper/liveへの対応はStage B/Cの実装まで行わない。
+このスクリプトはdaytrade_settingsのmode設定に関わらず、常にシミュレーションとしてのみ
+動作する。実際に発注するmode=paper/liveの処理は`scripts/run_live_once.py`が担当する。
 
 使い方:
   python scripts/run_daily.py                # 今日の日付で実行

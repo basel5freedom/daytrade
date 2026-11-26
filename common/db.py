@@ -26,7 +26,7 @@ def get_settings() -> dict:
 def update_settings(values: dict) -> None:
     """設定を更新する。updated_at は呼び出し元の values に関わらず常に現在時刻で上書きする
     （テーブルに自動更新トリガーが無いため、ここで明示的に設定しないと「最終更新日時」が
-    初回作成時のまま変わらないバグになる。2026-09-15 に発覚・修正）。"""
+    初回作成時のまま変わらなくなる）。"""
     payload = {**values, "updated_at": dt.datetime.now(dt.timezone.utc).isoformat()}
     get_client().table("daytrade_settings").update(payload).eq("id", 1).execute()
 
@@ -45,13 +45,13 @@ def get_trade_history(limit: int = 100) -> list[dict]:
 
 def insert_trade_log(row: dict) -> dict | None:
     """daytrade_trades に1件記録する（log_only含む全モード共通のログ）。挿入した行を返す
-    （2026-09-28〜。約定確定後にprice等を追記更新する`update_trade_log()`と組み合わせて使う）。"""
+    （約定確定後にprice等を追記更新する`update_trade_log()`と組み合わせて使う）。"""
     res = get_client().table("daytrade_trades").insert(row).execute()
     return res.data[0] if res.data else None
 
 
 def update_trade_log(row_id: int, values: dict) -> None:
-    """daytrade_trades の既存の1行を更新する（2026-09-28〜）。
+    """daytrade_trades の既存の1行を更新する。
 
     買い注文の直後は約定価格が未確定のため一旦見込み値で記録し、建玉確認後に
     実際の約定単価が分かった時点でこれを使って上書きする、といった用途を想定。

@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 """kabuステーション検証用環境への発注テスト（信用新規・成行・少数株）。
 
-**このスクリプトは社長が実行してください。** 発注(sendorder)を実際に呼び出す、
-これまでで最も踏み込んだテストです。Claude/エージェントはkabuステーションの操作・
-発注を一切しない方針のため（docs/decisions/0005）、実行と結果の共有をお願いします。
+発注(sendorder)を実際に呼び出すテストのため、内容を理解した上で実行してください。
 
 ## 安全対策
 - **検証用環境（ポート18081・KABU_API_PASSWORD_PAPER）専用。本番に切り替えるオプションは無い**
@@ -91,7 +89,7 @@ def main() -> int:
     try:
         result = client.send_margin_order(
             symbol=args.symbol,
-            exchange=9,  # SOR。東証(1)直指定は信用新規APIでCode:100368になる（2026-09-15判明）
+            exchange=9,  # SOR。東証(1)直指定は信用新規APIでCode:100368になる
             side=SIDE_BUY,
             qty=args.qty,
             price=0,  # 成行のときは0

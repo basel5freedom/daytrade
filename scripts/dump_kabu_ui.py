@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""kabuステーションのログイン画面のUI構造を調べる診断用スクリプト（社長が実行）。
+"""kabuステーションのログイン画面のUI構造を調べる診断用スクリプト。
 
 WebView2（Chromium埋め込み）を使った画面はUIAでの見え方が特殊なことが多く、
 auto_login_kabu.py がボタンを正しく見つけられているか確認するために使う。
@@ -7,9 +7,8 @@ auto_login_kabu.py がボタンを正しく見つけられているか確認す�
 使い方:
     python scripts/dump_kabu_ui.py
 
-出力は同じフォルダの kabu_ui_dump.txt に保存される。実行後、
-「パスキー」を含む行を探して、その周辺（コントロールの種類・階層）を
-Claudeに共有してください。
+出力は同じフォルダの kabu_ui_dump.txt に保存される。「パスキー」を含む行を探すと、
+その周辺にボタンのコントロール種類・階層構造が出力されている。
 """
 from __future__ import annotations
 

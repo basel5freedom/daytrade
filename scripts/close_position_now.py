@@ -1,15 +1,10 @@
 #!/usr/bin/env python3
 """保有中の信用建玉を、いますぐ成行で強制決済する（確認プロンプト付き）。
 
-**これは自動化スクリプトではなく、社長が対話的に実行するためのものです。**
-Claude/エージェントはこのスクリプトを実行しない（CLAUDE.md絶対ルール）。
-
-## 想定シーン（2026-09-17〜）
+これは自動実行するスクリプトではなく、操作している人が対話的に実行するためのものです。
 `watch_take_profit.py`が利確ラインに到達しないまま`--end-time`（前場引け前）を迎えて終了した
 場合など、「利確・損切りどちらのラインにも届かなかった建玉を、前引けまでに手動で成行決済したい」
-ときに使う。まだ資産運用ページの`README.md`が言う「11:15の強制決済の自動化」自体（毎日決まった
-時刻に自動実行する仕組み）は実装していない。このスクリプトは、社長が「いま決済する」と判断した
-瞬間に対話的に使うツール。
+ときに使う。
 
 ## このスクリプトがすること
 1. /positions から該当銘柄の建玉を検索し、内容を表示する
@@ -24,7 +19,7 @@ Claude/エージェントはこのスクリプトを実行しない（CLAUDE.md�
   - .env に KABU_API_PASSWORD（本番用）を設定済み
 
 使い方:
-  python scripts/close_position_now.py --symbol 5032 --cancel-order-id 20260917A02N38524792
+  python scripts/close_position_now.py --symbol 5032 --cancel-order-id <既存注文のOrderID>
   （キャンセルすべき既存注文が無ければ --cancel-order-id は省略可）
 """
 from __future__ import annotations
