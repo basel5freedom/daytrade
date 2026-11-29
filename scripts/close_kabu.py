@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
@@ -44,6 +45,7 @@ def _load_env(path: Path) -> dict[str, str]:
 
 
 def main() -> int:
+    print(f"=== 実行開始: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} ===")
     env = _load_env(ENV_PATH)
     exe_path = env.get("KABU_STATION_EXE_PATH") or ""
     if not exe_path:

@@ -62,7 +62,7 @@ from __future__ import annotations
 import subprocess
 import sys
 import time as time_module
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
@@ -273,6 +273,7 @@ def _setup_stop_loss_and_watcher(
 
 
 def main() -> int:
+    print(f"=== 実行開始: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} ===")
     today = date.today()
     if _is_market_holiday(today):
         print(f"{today}（{'月火水木金土日'[today.weekday()]}曜）は東証休場日のため終了します。"
