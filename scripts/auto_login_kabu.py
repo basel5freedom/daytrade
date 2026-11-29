@@ -48,7 +48,7 @@ def _kill_kabu(exe_path: str) -> None:
 
 
 def _reattach_session_to_console() -> None:
-    """RDP接続が切断されている場合、自分のセッションをコンソールに付け替える。"""
+    """RDP接続が切断されている場合、自分のセッションをコンソールに付け替える（2026-09-21〜）。"""
     import os
 
     username = os.environ.get("USERNAME", "")
